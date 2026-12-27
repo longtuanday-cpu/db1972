@@ -1,0 +1,47 @@
+name: pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip game
+        run: |
+          mkdir game
+          ZIP=$(ls muoi-hai-dem*.zip 2>/dev/null | head -n 1)
+          if [ -n "$ZIP" ]; then
+            unzip -qo "$ZIP" -d game
+          else
+            cp -r Cargo.toml src web game/
+          fi
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Build game
+        working-directory: game
+        run: cargo build --release --target wasm32-unknown-unknown
+      - name: Make web files
+        working-directory: game
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/site"
+          cp web/index.html "$GITHUB_WORKSPACE/site/"
+          cp target/wasm32-unknown-unknown/release/dem_ha_noi.wasm "$GITHUB_WORKSPACE/site/game.wasm"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
